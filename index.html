@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบร้านอาหาร - Smart Restaurant Management System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QR Code generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Prompt & Kanit for modern Thai UI) -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Prompt', sans-serif; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .modal-pop { animation: modalPop .25s ease-out; }
+        @keyframes modalPop { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } }
+        .card-in { animation: cardIn .35s ease-out both; }
+        @keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @media (max-width: 1023px) {
+            #cust-page-cart { transform: translateY(calc(100% - 76px)); transition: transform .3s ease; }
+            #cust-page-cart.open { transform: translateY(0); }
+        }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+        button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+        @media print {
+            header, .no-print, #staff-view > div:first-child, #toast-notif { display: none !important; }
+            body { height: auto !important; overflow: visible !important; }
+            main { overflow: visible !important; padding: 0 !important; }
+            .qr-card { break-inside: avoid; border-color: #000 !important; }
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    </style>
+</head>
+<body class="h-full lg:h-dvh lg:overflow-hidden text-slate-800 flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Top System Header & Role Switcher -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-500 text-white p-2.5 rounded-xl shadow-lg shadow-brand-500/30 flex items-center justify-center">
+                    <i class="fa-solid fa-utensils text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-wide">ระบบร้านอาหาร <span class="text-brand-500 text-xs font-normal bg-brand-500/10 px-2 py-0.5 rounded-full border border-brand-500/30 ml-1">Pro v2.4</span></h1>
+                    <p class="text-xs text-slate-400">ระบบบริหารจัดการ & สแกนสั่งอาหาร</p>
+                </div>
+            </div>
+
+            <!-- Language and Mode Switcher -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <div id="user-chip" class="hidden items-center gap-2 text-xs bg-slate-800 border border-slate-700 rounded-full pl-2.5 pr-1 py-1">
+                    <i class="fa-solid fa-user-shield text-brand-500"></i>
+                    <span id="user-chip-name" class="font-semibold"></span>
+                    <span id="user-chip-role" class="text-slate-400"></span>
+                    <button onclick="logout()" class="bg-slate-700 hover:bg-red-600 rounded-full px-2 py-0.5 text-[11px] transition">ออกจากระบบ</button>
+                </div>
+                <span id="sync-status" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border border-slate-600 text-slate-300"></span>
+                <!-- Language Selector (Page 1 header) -->
+                <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs font-medium">
+                    <button onclick="setLanguage('TH')" id="lang-TH" class="px-2.5 py-1 rounded-md transition text-white bg-brand-600 shadow-sm">TH</button>
+                    <button onclick="setLanguage('EN')" id="lang-EN" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">EN</button>
+                    <button onclick="setLanguage('MS')" id="lang-MS" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">MS</button>
+                </div>
+
+                <!-- Role View Navigator -->
+                <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs">
+                    <button onclick="switchView('customer')" id="nav-btn-customer" class="px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 text-white bg-brand-600 shadow-sm">
+                        <i class="fa-solid fa-mobile-screen"></i>
+                        <span class="hidden md:inline">ลูกค้า (สั่งอาหาร)</span>
+                    </button>
+                    <button onclick="openStaff()" id="nav-btn-staff" class="px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+                        <i class="fa-solid fa-cash-register"></i>
+                        <span class="hidden md:inline">จัดการร้าน (POS/ครัว/สต็อก)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="flex-1 min-h-0 lg:overflow-y-auto max-w-7xl w-full mx-auto p-3 md:p-6 flex flex-col">
+
+        <!-- ========================================== -->
+        <!-- CUSTOMER VIEW (Pages 1 & 2 from Wireframe) -->
+        <!-- ========================================== -->
+        <div id="customer-view" class="flex-1 flex flex-col w-full bg-gray-100 rounded-2xl shadow-xl overflow-hidden border border-slate-200 lg:min-h-0">
+            <div class="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+
+                <!-- LEFT: เมนูอาหาร (สไตล์ E-Menu) -->
+                <div id="cust-page-menu" class="flex-1 p-4 overflow-y-auto flex flex-col gap-3 pb-28 lg:pb-4 min-w-0">
+                    <div class="flex justify-between items-center gap-2 shrink-0">
+                        <h2 class="text-xl md:text-2xl font-bold text-gray-800 flex items-center gap-2">
+                            <i class="fa-solid fa-book-open text-brand-500"></i> เมนูอาหาร
+                        </h2>
+                        <div class="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-sm text-sm">
+                            <i class="fa-solid fa-qrcode text-brand-500"></i>
+                            <span class="font-bold text-gray-800">โต๊ะ <span id="customer-table-num">12</span></span>
+                            <button onclick="changeTablePrompt()" class="text-[11px] font-normal underline text-slate-400 hover:text-brand-600">เปลี่ยนโต๊ะ</button>
+                        </div>
+                    </div>
+
+                    <div class="relative shrink-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-400 text-sm"></i>
+                        <input type="text" id="menu-search" oninput="renderMenuList()" placeholder="ค้นหาชื่ออาหาร หรือเครื่องดื่ม..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm">
+                    </div>
+
+                    <!-- Category Pills (สร้างจากชีต Menu) -->
+                    <div id="category-pills" class="flex gap-2 overflow-x-auto hide-scrollbar py-2 shrink-0 sticky top-0 bg-gray-100 z-10 text-sm"></div>
+
+                    <!-- Grid เมนู -->
+                    <div id="food-item-list" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 pb-6"></div>
+                </div>
+
+                <!-- RIGHT: ตะกร้า (Sidebar บนจอใหญ่ / Bottom sheet บนมือถือ) -->
+                <aside id="cust-page-cart" class="fixed bottom-0 left-0 right-0 h-[75vh] z-40 lg:static lg:h-auto lg:w-[400px] xl:w-[440px] bg-white border-l border-gray-200 flex flex-col shadow-[0_-15px_30px_-5px_rgba(0,0,0,0.15)] lg:shadow-none rounded-t-3xl lg:rounded-none">
+                    <div class="p-4 border-b border-gray-100 bg-white flex justify-between items-center cursor-pointer lg:cursor-default shadow-sm rounded-t-3xl lg:rounded-none relative" onclick="toggleCustomerCart()">
+                        <div class="w-12 h-1 bg-gray-300 rounded-full absolute top-2 left-1/2 -translate-x-1/2 lg:hidden"></div>
+                        <h3 class="text-lg md:text-xl font-bold text-gray-800 flex items-center mt-2 lg:mt-0">
+                            <i class="fa-solid fa-basket-shopping mr-2 text-brand-500"></i>ตะกร้าของฉัน
+                            <span id="cart-badge-count" class="hidden ml-2 bg-brand-500 text-white text-xs py-0.5 px-2.5 rounded-full shadow-sm">0</span>
+                        </h3>
+                        <div class="flex items-center gap-3 mt-2 lg:mt-0">
+                            <span class="hidden lg:inline text-xs font-semibold bg-brand-100 text-brand-700 px-2.5 py-1 rounded-full">
+                                โต๊ะ <span id="cart-table-display">12</span> • <span id="cart-item-count-text">0 รายการ</span>
+                            </span>
+                            <div class="lg:hidden text-right flex flex-col">
+                                <span class="text-[10px] text-gray-500 leading-none" id="sticky-cart-qty">0 รายการ</span>
+                                <span class="font-bold text-brand-600 text-lg leading-none" id="sticky-cart-price">฿0</span>
+                            </div>
+                            <span class="lg:hidden text-gray-400 bg-gray-100 w-10 h-10 flex items-center justify-center rounded-full"><i id="cart-sheet-icon" class="fa-solid fa-chevron-up"></i></span>
+                        </div>
+                    </div>
+
+                    <div id="cart-items-container" class="flex-1 overflow-y-auto p-3 md:p-4 space-y-2 bg-gray-50/50"></div>
+
+                    <div class="shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-100 shadow-[0_-5px_15px_rgba(0,0,0,0.03)] space-y-2.5">
+                        <div>
+                            <label for="kitchen-note" class="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                                <i class="fa-solid fa-pen-to-square text-brand-500"></i> หมายเหตุถึงร้าน (ไม่บังคับ)
+                            </label>
+                            <input type="text" id="kitchen-note" placeholder="เช่น ไม่ใส่ผักชี, เผ็ดน้อย, แยกน้ำซุป" class="w-full text-xs p-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500">
+                        </div>
+
+                        <div class="bg-gray-800 rounded-2xl px-4 py-3 text-white shadow-inner relative overflow-hidden">
+                            <div class="absolute top-0 right-0 w-20 h-20 bg-gray-700 rounded-full -mr-10 -mt-10 opacity-50"></div>
+                            <div class="flex justify-between text-xs text-gray-300 relative z-10">
+                                <span>ยอดรวมอาหาร</span><span id="cart-summary-subtotal">฿0</span>
+                            </div>
+                            <div class="flex justify-between text-xs text-gray-300 mt-1 relative z-10">
+                                <span>ภาษี / ค่าบริการ</span><span id="cart-summary-tax">฿0</span>
+                            </div>
+                            <div class="flex justify-between items-center mt-2 pt-2 border-t border-white/10 relative z-10">
+                                <span class="text-sm font-medium text-gray-300">ยอดชำระทั้งหมด</span>
+                                <span class="text-2xl font-bold text-orange-400" id="cart-summary-total">฿0</span>
+                            </div>
+                        </div>
+
+                        <button onclick="submitCustomerOrder()" id="btn-submit-order" class="w-full bg-gradient-to-r from-brand-500 to-brand-600 text-white font-bold text-base py-3 rounded-2xl shadow-lg transform active:scale-95 flex justify-center items-center gap-2 transition">
+                            <i class="fa-solid fa-paper-plane"></i> ยืนยันสั่งอาหาร
+                        </button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- STAFF / MANAGEMENT VIEW (Pages 3, 4, 5, 6 from Wireframe) -->
+        <!-- ======================================================== -->
+        <div id="staff-view" class="hidden flex-1 flex flex-col space-y-4">
+
+            <!-- Staff Sub-Navigation Tabs -->
+            <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-2 text-xs font-semibold">
+                <button onclick="switchStaffSubTab('pos')" id="tab-btn-pos" class="staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm transition">
+                    <i class="fa-solid fa-list-check"></i> จัดการออเดอร์ (POS/ครัว)
+                </button>
+                <button onclick="switchStaffSubTab('payment')" id="tab-btn-payment" class="staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 transition">
+                    <i class="fa-solid fa-credit-card"></i> ประมวลการชำระเงิน
+                </button>
+                <button onclick="switchStaffSubTab('inventory')" id="tab-btn-inventory" class="staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 transition relative">
+                    <i class="fa-solid fa-boxes-stacked"></i> สต็อกวัตถุดิบ
+                    <span id="inv-badge-alert" class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                </button>
+                <button onclick="switchStaffSubTab('dashboard')" id="tab-btn-dashboard" class="staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 transition">
+                    <i class="fa-solid fa-chart-line"></i> สรุปยอดขาย / แดชบอร์ด
+                </button>
+                <button onclick="switchStaffSubTab('qr')" id="tab-btn-qr" class="staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 transition">
+                    <i class="fa-solid fa-qrcode"></i> QR โต๊ะ
+                </button>
+            </div>
+
+            <!-- PAGE 7: Table QR Codes -->
+            <div id="staff-page-qr" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 no-print">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-qrcode text-brand-500"></i> QR Code ประจำโต๊ะ
+                        </h3>
+                        <p class="text-xs text-slate-500">ลูกค้าสแกน QR แล้วจะเข้าหน้าสั่งอาหารของโต๊ะนั้นทันที (เลือกภาษาได้ในหน้าสั่งอาหาร ไทย / English / Melayu)</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                        <div class="sm:col-span-2">
+                            <label class="block font-semibold text-slate-700 mb-1">ลิงก์เว็บไซต์ของร้าน (URL ที่เปิดหน้านี้ได้จริง)</label>
+                            <input id="qr-base-url" type="url" placeholder="https://yourname.github.io/restaurant/" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl" oninput="saveQrSettings()">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">จำนวนโต๊ะ</label>
+                            <input id="qr-table-count" type="number" min="1" max="100" value="12" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl" oninput="saveQrSettings()">
+                        </div>
+                        <div class="flex items-end gap-2">
+                            <button onclick="renderTableQRs()" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white py-2.5 rounded-xl font-bold">สร้าง QR</button>
+                            <button onclick="window.print()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white py-2.5 rounded-xl font-bold"><i class="fa-solid fa-print"></i> พิมพ์</button>
+                        </div>
+                    </div>
+                    <p id="qr-hint" class="text-[11px] text-amber-600"></p>
+                </div>
+                <div id="qr-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+            </div>
+
+            <!-- PAGE 3: Kitchen Display & POS Order Management -->
+            <div id="staff-page-pos" class="space-y-4 flex-1 flex flex-col">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-bell text-brand-500"></i> จัดการออเดอร์ (POS/ครัว)
+                        </h3>
+                        <p class="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            อัปเดตอัตโนมัติ • วันนี้ <span class="current-date-th">7 ก.ย. 2569</span>
+                        </p>
+                    </div>
+                    <button onclick="openNewOrderModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-brand-500/20 flex items-center gap-2 transition">
+                        <i class="fa-solid fa-circle-plus"></i> + บันทึกออเดอร์ใหม่
+                    </button>
+                </div>
+
+                <!-- Kanban Columns for Order Pipeline -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
+                    
+                    <!-- Column 1: ออเดอร์ใหม่ -->
+                    <div class="bg-red-50/60 border border-red-200 rounded-2xl p-4 flex flex-col shadow-sm">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-bold text-red-700 text-sm flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500"></span> ออเดอร์ใหม่ 
+                                <span id="count-new-orders" class="bg-red-200 text-red-800 text-xs px-2 py-0.5 rounded-full font-bold">2</span>
+                            </h4>
+                        </div>
+                        <div id="col-new-orders" class="space-y-3 flex-1 overflow-y-auto max-h-[600px] pr-1">
+                            <!-- Dynamic Cards -->
+                        </div>
+                    </div>
+
+                    <!-- Column 2: กำลังทำ -->
+                    <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 flex flex-col shadow-sm">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-bold text-amber-700 text-sm flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-amber-500"></span> กำลังทำ 
+                                <span id="count-cooking-orders" class="bg-amber-200 text-amber-800 text-xs px-2 py-0.5 rounded-full font-bold">2</span>
+                            </h4>
+                        </div>
+                        <div id="col-cooking-orders" class="space-y-3 flex-1 overflow-y-auto max-h-[600px] pr-1">
+                            <!-- Dynamic Cards -->
+                        </div>
+                    </div>
+
+                    <!-- Column 3: พร้อมเสิร์ฟ -->
+                    <div class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 flex flex-col shadow-sm">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-bold text-emerald-700 text-sm flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-emerald-500"></span> พร้อมเสิร์ฟ 
+                                <span id="count-ready-orders" class="bg-emerald-200 text-emerald-800 text-xs px-2 py-0.5 rounded-full font-bold">1</span>
+                            </h4>
+                        </div>
+                        <div id="col-ready-orders" class="space-y-3 flex-1 overflow-y-auto max-h-[600px] pr-1">
+                            <!-- Dynamic Cards -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- PAGE 4: Payment Processing -->
+            <div id="staff-page-payment" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-calculator text-emerald-600"></i> ประมวลการชำระเงิน
+                    </h3>
+                    <p class="text-xs text-slate-500">เลือกโต๊ะที่ต้องการเช็คบิลและรับชำระเงิน</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left Column: Active Tables Selector -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider text-slate-400">โต๊ะที่มีออเดอร์รอนาน/รอชำระ</h4>
+                        <div id="payment-table-list" class="space-y-2">
+                            <!-- Dynamic tables list -->
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Checkout Panel (Wireframe Page 4) -->
+                    <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+                            <div>
+                                <span class="text-xs font-semibold text-brand-600 uppercase tracking-wider">รายละเอียดบิล</span>
+                                <h3 class="text-xl font-bold text-slate-900" id="checkout-table-title">โต๊ะ 5 • ยอดที่ต้องชำระ</h3>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-slate-400 block">ยอดรวมทั้งหมด</span>
+                                <span class="text-2xl font-extrabold text-brand-600" id="checkout-total-price">฿227</span>
+                            </div>
+                        </div>
+
+                        <!-- Order Breakdown -->
+                        <div class="bg-slate-50 p-4 rounded-xl space-y-2 text-xs border border-slate-100" id="checkout-items-list">
+                            <!-- Item lines -->
+                        </div>
+
+                        <!-- Payment Channel Selector -->
+                        <div class="space-y-3">
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">เลือกช่องทางชำระเงิน</label>
+                            <div class="grid grid-cols-3 gap-3">
+                                <button onclick="selectPaymentMethod('cash')" id="pay-method-cash" class="pay-method-btn border-2 border-brand-500 bg-brand-50 text-brand-700 p-3 rounded-xl flex flex-col items-center gap-1 font-bold text-xs transition">
+                                    <i class="fa-solid fa-money-bill-wave text-xl"></i> เงินสด
+                                </button>
+                                <button onclick="selectPaymentMethod('qr')" id="pay-method-qr" class="pay-method-btn border-2 border-slate-200 p-3 rounded-xl flex flex-col items-center gap-1 font-bold text-xs text-slate-600 hover:border-slate-300 transition">
+                                    <i class="fa-solid fa-qrcode text-xl"></i> QR พร้อมเพย์
+                                </button>
+                                <button onclick="selectPaymentMethod('card')" id="pay-method-card" class="pay-method-btn border-2 border-slate-200 p-3 rounded-xl flex flex-col items-center gap-1 font-bold text-xs text-slate-600 hover:border-slate-300 transition">
+                                    <i class="fa-solid fa-credit-card text-xl"></i> บัตรเครดิต/เดบิต
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Cash Calculator / QR Code View -->
+                        <div id="payment-extra-details" class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <!-- Rendered conditionally JS -->
+                        </div>
+
+                        <div class="p-3 bg-blue-50 text-blue-700 rounded-xl text-xs flex items-center gap-2">
+                            <i class="fa-solid fa-circle-info text-sm"></i>
+                            <span>ระบบจะออกใบเสร็จและตัดสต็อกวัตถุดิบอัตโนมัติเมื่อยืนยันการชำระเงิน</span>
+                        </div>
+
+                        <button onclick="confirmPaymentAction()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold text-base shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition active:scale-98">
+                            <i class="fa-solid fa-check-circle"></i> ยืนยันการชำระเงิน
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE 5: Inventory Management -->
+            <div id="staff-page-inventory" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-boxes-stacked text-amber-500"></i> สต็อกวัตถุดิบ
+                        </h3>
+                        <p class="text-xs text-slate-500">ระบบจะทำการตัดสต็อกอัตโนมัติเมื่อมีการขายอาหารออก</p>
+                    </div>
+                    <button onclick="openRestockModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-brand-500/20 flex items-center gap-2 transition">
+                        <i class="fa-solid fa-plus"></i> + ปรับปรุงสต็อก
+                    </button>
+                </div>
+
+                <!-- Warning Banner (Page 5 Wireframe: A มี 2 รายการใกล้หมด - ควรสั่งซื้อเพิ่ม) -->
+                <div id="inventory-alert-box" class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center font-bold text-lg">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-amber-800 text-sm">มี <span id="low-stock-count-text">2</span> รายการใกล้หมด - ควรสั่งซื้อเพิ่ม</h4>
+                            <p class="text-xs text-amber-700">วัตถุดิบถึงระดับขั้นต่ำแล้ว กรุณาติดต่อผู้จำหน่ายล่วงหน้า</p>
+                        </div>
+                    </div>
+                    <button onclick="openRestockModal()" class="hidden sm:inline-block px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-bold hover:bg-amber-700">สั่งซื้อเพิ่ม</button>
+                </div>
+
+                <!-- Stock Table -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600">
+                            <thead class="bg-slate-50 text-slate-700 uppercase font-bold border-b border-slate-200">
+                                <tr>
+                                    <th class="p-3.5">วัตถุดิบ</th>
+                                    <th class="p-3.5 text-right">คงเหลือ</th>
+                                    <th class="p-3.5 text-center">หน่วย</th>
+                                    <th class="p-3.5 text-right">ขั้นต่ำ</th>
+                                    <th class="p-3.5 text-center">สถานะ</th>
+                                    <th class="p-3.5 text-center">การกระทำ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body" class="divide-y divide-slate-100">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE 6: Sales Analytics & Dashboard -->
+            <div id="staff-page-dashboard" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-brand-600"></i> สรุปยอดขาย / แดชบอร์ด
+                        </h3>
+                        <p class="text-xs text-slate-500">ภาพรวมประจำวันนี้ <span class="current-date-th">7 กันยายน 2569</span></p>
+                        <p id="dash-diag" class="text-[11px] mt-1 font-medium text-slate-400"></p>
+                    </div>
+                    <span class="bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border border-emerald-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ข้อมูลแบบเรียลไทม์
+                    </span>
+                </div>
+
+                <!-- Top KPI Cards Grid (Wireframe Page 6) -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- KPI 1 -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+                        <span class="text-xs font-medium text-slate-500 block">ยอดขายวันนี้</span>
+                        <div class="text-2xl font-extrabold text-slate-900" id="dash-kpi-sales">฿0</div>
+                        <span class="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                            <i class="fa-solid fa-receipt"></i> เฉพาะบิลที่ชำระแล้ว
+                        </span>
+                    </div>
+
+                    <!-- KPI 2 -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+                        <span class="text-xs font-medium text-slate-500 block">จำนวนออเดอร์</span>
+                        <div class="text-2xl font-extrabold text-slate-900" id="dash-kpi-orders">0</div>
+                        <span class="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                            <i class="fa-solid fa-receipt"></i> ออเดอร์ที่ชำระแล้ววันนี้
+                        </span>
+                    </div>
+
+                    <!-- KPI 3 -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+                        <span class="text-xs font-medium text-slate-500 block">บิลเฉลี่ย/โต๊ะ</span>
+                        <div class="text-2xl font-extrabold text-slate-900" id="dash-kpi-avg">฿0.0</div>
+                        <span class="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                            <i class="fa-solid fa-receipt"></i> ยอดขาย ÷ จำนวนออเดอร์
+                        </span>
+                    </div>
+
+                    <!-- KPI 4 -->
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+                        <span class="text-xs font-medium text-slate-500 block">วัตถุดิบใกล้หมด</span>
+                        <div class="text-2xl font-extrabold text-amber-600" id="dash-kpi-alert">0 รายการ</div>
+                        <span class="text-[11px] font-medium text-amber-700">
+                            ควรสั่งซื้อเพิ่ม
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Graphs and Best Sellers Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Hourly Sales Graph (SVG / Tailwind Bar Chart) -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-clock text-brand-500"></i> ยอดขายรายชั่วโมง
+                            </h4>
+                            <span class="text-xs text-slate-400">วันนี้ (10:00 - 20:00)</span>
+                        </div>
+
+                        <div id="hourly-chart" class="h-48 flex items-end justify-between gap-1.5 pt-6 px-2 border-b border-slate-200"></div>
+                    </div>
+
+                    <!-- Top Selling Dishes (Wireframe Page 6 Table) -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex justify-between items-center">
+                            <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-trophy text-amber-500"></i> เมนูขายดีวันนี้
+                            </h4>
+                            <span class="text-xs text-brand-600 font-semibold">อันดับ 1 - 5</span>
+                        </div>
+
+                        <div class="overflow-hidden rounded-xl border border-slate-100">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
+                                    <tr>
+                                        <th class="p-2.5 w-10 text-center">#</th>
+                                        <th class="p-2.5">ชื่อเมนู</th>
+                                        <th class="p-2.5 text-right">จำนวนที่ขายได้</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="top-selling-tbody" class="divide-y divide-slate-100">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- MODAL: Add New Manual Order (Staff) -->
+    <div id="modal-new-order" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-slate-900 text-base">บันทึกออเดอร์ใหม่ (รับหน้าร้าน)</h3>
+                <button onclick="closeModal('modal-new-order')" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">หมายเลขโต๊ะ</label>
+                    <input type="number" id="manual-table-num" value="5" class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">เลือกเมนูอาหาร</label>
+                    <select id="manual-dish-select" class="w-full p-2.5 bg-slate-50 border rounded-xl"></select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">จำนวน</label>
+                    <input type="number" id="manual-dish-qty" value="1" min="1" class="w-full p-2.5 bg-slate-50 border rounded-xl">
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeModal('modal-new-order')" class="flex-1 py-2.5 border rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">ยกเลิก</button>
+                <button onclick="submitManualOrder()" class="flex-1 py-2.5 bg-brand-600 text-white rounded-xl text-xs font-bold hover:bg-brand-700">บันทึกออเดอร์</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Restock Raw Material (Staff) -->
+    <div id="modal-restock" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-slate-900 text-base">ปรับปรุง / เติมสต็อกวัตถุดิบ</h3>
+                <button onclick="closeModal('modal-restock')" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">เลือกวัตถุดิบ</label>
+                    <select id="restock-item-select" class="w-full p-2.5 bg-slate-50 border rounded-xl">
+                        <!-- Filled via JS -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">จำนวนที่เพิ่ม (+)</label>
+                    <input type="number" id="restock-amount" value="5" step="0.1" class="w-full p-2.5 bg-slate-50 border rounded-xl">
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeModal('modal-restock')" class="flex-1 py-2.5 border rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">ยกเลิก</button>
+                <button onclick="submitRestock()" class="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700">บันทึกการเติม</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: เลือกเนื้อสัตว์ -->
+    <div id="modal-meat" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] flex items-center justify-center p-4">
+        <div class="modal-pop bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div class="p-6 text-center relative bg-gradient-to-b from-orange-50 to-white">
+                <button onclick="closeMeatModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 bg-white rounded-full w-8 h-8"><i class="fa-solid fa-xmark"></i></button>
+                <div class="w-16 h-16 bg-brand-500 text-white rounded-full flex items-center justify-center mx-auto mb-3 text-2xl shadow-lg"><i class="fa-solid fa-drumstick-bite"></i></div>
+                <h3 class="text-2xl font-bold text-gray-800">เลือกเนื้อสัตว์</h3>
+                <p id="meat-modal-dish" class="text-sm text-gray-500 mt-1"></p>
+            </div>
+            <div class="p-6 pt-2 flex flex-col gap-3 bg-white" id="meat-option-buttons"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="modal-login" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+        <div class="modal-pop bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="bg-gradient-to-br from-slate-900 to-slate-700 text-white p-6 text-center">
+                <div class="mx-auto w-14 h-14 rounded-2xl bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/40 mb-3"><i class="fa-solid fa-lock text-xl"></i></div>
+                <h2 class="font-bold text-lg">เข้าสู่ระบบพนักงาน / เจ้าของร้าน</h2>
+                <p class="text-xs text-slate-300 mt-1">สำหรับพนักงานและเจ้าของร้านเท่านั้น</p>
+            </div>
+            <div class="p-6 space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อผู้ใช้</label>
+                    <input id="login-user" autocomplete="username" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่าน</label>
+                    <input id="login-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <button id="btn-login" onclick="doLogin()" class="w-full bg-brand-600 hover:bg-brand-700 text-white py-3 rounded-xl font-bold shadow-lg shadow-brand-600/30 transition active:scale-95 disabled:opacity-60">เข้าสู่ระบบ</button>
+                <button onclick="closeModal('modal-login')" class="w-full text-xs text-slate-500 hover:text-slate-800 py-1">ยกเลิก</button>
+                <p class="text-[11px] text-center text-slate-400 pt-2">ลูกค้า? สแกน QR บนโต๊ะได้เลย</p>
+            </div>
+            <div class="flex justify-center gap-1 pb-4 text-xs">
+                <button onclick="setLanguage('TH')" class="px-3 py-1 rounded-md border border-slate-200 hover:bg-slate-100">ไทย</button>
+                <button onclick="setLanguage('EN')" class="px-3 py-1 rounded-md border border-slate-200 hover:bg-slate-100">English</button>
+                <button onclick="setLanguage('MS')" class="px-3 py-1 rounded-md border border-slate-200 hover:bg-slate-100">Melayu</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-notif" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all transform translate-y-20 opacity-0 border border-slate-700">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <span id="toast-msg" class="text-xs font-medium">บันทึกข้อมูลเรียบร้อยแล้ว</span>
+    </div>
+
+    <script>
+        // =====================================================
+        //  เชื่อมต่อ Google Sheet (ผ่าน Google Apps Script Web App)
+        //  วาง URL ที่ได้จากการ Deploy ตรงนี้ (ลงท้ายด้วย /exec)
+        // =====================================================
+        const API_URL = 'https://script.google.com/macros/s/AKfycbw9VULz3iOZ_K46z1sastNVMHAzPdfI-DfsPkOiGEFVfrfii0M3jJa2z_GP4uA19ysfDw/exec';
+        const POLL_MS = 8000; // ดึงข้อมูลใหม่จากชีตทุก 8 วินาที
+        const API_READY = /^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL);
+        // State (โหลดมาจากชีต)
+        let LAST_DATA_META = null;
+        let LOAD_ERR = '';
+        let MENU_DATA = [];
+        let INVENTORY = [];
+        let ORDERS = [];
+        let SALES_STATS = { todaySales: 0, totalOrders: 0, avgBill: 0, topSelling: [], hourly: [] };
+
+        // Customer / UI State
+        // อ่านเลขโต๊ะจาก URL เช่น ?table=5 (QR แต่ละโต๊ะใช้ลิงก์ต่างกัน)
+        const URL_TABLE = parseInt(new URLSearchParams(location.search).get('table'), 10);
+        let currentTable = (URL_TABLE > 0 && URL_TABLE < 200) ? URL_TABLE : 12;
+        let cart = [];
+        let currentCategoryFilter = 'all';
+        let activeCheckoutTable = 5;
+        let activePaymentMethod = 'cash';
+
+        let pending = 0;
+        const _sig = {};
+        function changed(key, val) {
+            const s = JSON.stringify(val);
+            if (_sig[key] === s) return false;
+            _sig[key] = s;
+            return true;
+        }
+
+        async function apiGet() {
+            const r = await fetch(`${API_URL}?action=getAll&token=${SESSION ? SESSION.token : ''}&_=${Date.now()}`);
+            const j = await r.json();
+            if (j.code === 'AUTH' && SESSION) { logout(); openStaff(); throw new Error(j.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'); }
+            if (!j.ok) throw new Error(j.error || 'โหลดข้อมูลไม่สำเร็จ');
+            return j.data;
+        }
+
+        async function apiPost(payload) {
+            // ใช้ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight (Apps Script ไม่รองรับ OPTIONS)
+            const r = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ ...payload, token: SESSION ? SESSION.token : '' })
+            });
+            const j = await r.json();
+            if (j.code === 'AUTH') { logout(); openStaff(); throw new Error(j.error || 'กรุณาเข้าสู่ระบบ'); }
+            if (!j.ok) throw new Error(j.error || 'บันทึกไม่สำเร็จ');
+            return j;
+        }
+
+        function setSync(state) {
+            const el = document.getElementById('sync-status');
+            if (!el) return;
+            const map = {
+                loading: ['fa-rotate fa-spin text-slate-400', 'กำลังเชื่อมต่อ...', 'border-slate-600 text-slate-300'],
+                ok:      ['fa-circle text-emerald-400', 'เชื่อมต่อ Google Sheet', 'border-emerald-500/40 text-emerald-300'],
+                err:     ['fa-triangle-exclamation text-red-400', 'เชื่อมต่อไม่ได้', 'border-red-500/40 text-red-300'],
+                nourl:   ['fa-plug-circle-xmark text-amber-400', 'ยังไม่ได้ตั้งค่า API_URL', 'border-amber-500/40 text-amber-300']
+            };
+            const [icon, text, cls] = map[state];
+            el.className = `hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border ${cls}`;
+            el.innerHTML = `<i class="fa-solid ${icon} text-[9px]"></i> ${text}`;
+        }
+
+        function applyData(d, force) {
+            LOAD_ERR = '';
+            LAST_DATA_META = { at: new Date(), hasStats: !!d.stats, hasHourly: !!(d.stats && Array.isArray(d.stats.hourly)), orders: (d.orders || []).length, keys: Object.keys(d).join(','), invCount: (d.inventory || []).length };
+            const cMenu = changed('menu', d.menu);
+            const cOrders = changed('orders', d.orders);
+            const cInv = changed('inv', d.inventory);
+            const cStats = changed('stats', d.stats);
+
+            if (force || cMenu) {
+                MENU_DATA = d.menu;
+                renderCategoryButtons();
+                renderMenuList();
+                populateManualDishSelect();
+            }
+            if (force || cOrders) {
+                ORDERS = d.orders;
+                renderKanbanOrders();
+                renderPaymentPanel();
+            }
+            if (force || cInv) {
+                INVENTORY = d.inventory;
+                renderInventoryTable();
+            }
+            if (d.stats && (force || cStats || cMenu)) {
+                const unitOf = name => {
+                    const m = MENU_DATA.find(x => x.name === name);
+                    return (m && m.category === 'เครื่องดื่ม/ของหวาน') ? 'แก้ว' : 'จาน';
+                };
+                SALES_STATS = {
+                    todaySales: d.stats.todaySales,
+                    totalOrders: d.stats.totalOrders,
+                    avgBill: d.stats.totalOrders ? d.stats.todaySales / d.stats.totalOrders : 0,
+                    hourly: Array.isArray(d.stats.hourly) ? d.stats.hourly : [],
+                    topSelling: d.stats.topSelling.map((t, i) => ({ rank: i + 1, name: t.name, count: `${t.qty} ${unitOf(t.name)}` }))
+                };
+                renderDashboard();
+            }
+            renderDashDiag();
+        }
+
+        function renderDashDiag() {
+            const el = document.getElementById('dash-diag');
+            if (!el) return;
+            let msg = '', cls = 'text-slate-400';
+            const m = LAST_DATA_META;
+            if (!SESSION) { msg = 'ยังไม่ได้เข้าสู่ระบบ'; cls = 'text-amber-600'; }
+            else if (!m) { msg = 'กำลังโหลดข้อมูล...'; }
+            else if (!m.hasStats) { msg = 'เซิร์ฟเวอร์ไม่ได้ส่งสถิติมา — ลองออกจากระบบแล้วเข้าสู่ระบบใหม่ และตรวจว่า Deploy Code.gs เวอร์ชันล่าสุดแล้ว (buildData_ ต้องส่ง stats ให้ทุกบัญชีที่ล็อกอิน)' + ` [debug: บัญชี=${SESSION.role}, ได้รับ=${m.keys}, สต็อก=${m.invCount} รายการ]`; cls = 'text-rose-600'; }
+            else if (!m.hasHourly) { msg = `ซิงค์ล่าสุด ${m.at.toLocaleTimeString('th-TH')} • นับจาก ${SALES_STATS.totalOrders} บิลที่ชำระแล้ววันนี้ (กราฟรายชั่วโมงจะแสดงเมื่ออัปเดต Code.gs)`; cls = 'text-emerald-600'; }
+            else { msg = `ซิงค์ล่าสุด ${m.at.toLocaleTimeString('th-TH')} • นับจาก ${SALES_STATS.totalOrders} บิลที่ชำระแล้ววันนี้`; cls = 'text-emerald-600'; }
+            el.className = 'text-[11px] mt-1 font-medium ' + cls;
+            el.textContent = msg;
+        }
+
+        async function refresh(force = false) {
+            if (!API_READY) return;
+            if (pending > 0 && !force) return; // กำลังบันทึกอยู่ ข้ามรอบนี้
+            try {
+                applyData(await apiGet(), force);
+                setSync('ok');
+            } catch (e) {
+                console.error(e);
+                LOAD_ERR = (e && e.message) ? e.message : String(e);
+                setSync('err');
+                if (!MENU_DATA.length) renderMenuList();
+            }
+        }
+
+        // ส่งคำสั่งไปบันทึกที่ชีต แล้วอัปเดตหน้าจอด้วยข้อมูลล่าสุดที่ได้กลับมา
+        async function act(payload, okMsg, optimistic) {
+            if (!API_READY) {
+                showToast('ยังไม่ได้ตั้งค่า API_URL — ดูวิธีตั้งค่าในคู่มือ');
+                return false;
+            }
+            if (pending > 0) {
+                showToast('กำลังบันทึกข้อมูล กรุณารอสักครู่...');
+                return false;
+            }
+            pending++;
+            let ok = false;
+            try {
+                if (optimistic) optimistic();
+                const j = await apiPost(payload);
+                applyData(j.data, true);
+                setSync('ok');
+                if (okMsg) showToast(okMsg);
+                ok = true;
+            } catch (e) {
+                console.error(e);
+                showToast('บันทึกไม่สำเร็จ: ' + e.message);
+                setSync('err');
+            } finally {
+                pending--;
+            }
+            if (!ok) refresh(true); // ย้อนหน้าจอกลับให้ตรงกับข้อมูลในชีต
+            return ok;
+        }
+
+        function timeAgo(ts) {
+            if (!ts) return '';
+            const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+            if (sec < 60) return 'เมื่อครู่';
+            const min = Math.floor(sec / 60);
+            if (min < 60) return `${min} นาทีที่แล้ว`;
+            return `${Math.floor(min / 60)} ชั่วโมงที่แล้ว`;
+        }
+
+        function renderCategoryButtons() {
+            const box = document.getElementById('category-pills');
+            const cats = ['all', ...new Set(MENU_DATA.map(m => m.category).filter(Boolean))];
+            if (!cats.includes(currentCategoryFilter)) currentCategoryFilter = 'all';
+            box.innerHTML = '';
+            cats.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.dataset.cat = cat;
+                btn.textContent = cat === 'all' ? 'ทั้งหมด' : cat;
+                btn.onclick = () => filterCategory(cat);
+                btn.className = cat === currentCategoryFilter ? "cat-btn active bg-gray-800 text-white px-5 py-2 rounded-full whitespace-nowrap font-bold shadow-md transition transform hover:scale-105" : "cat-btn bg-white text-gray-600 hover:bg-gray-50 px-5 py-2 rounded-full whitespace-nowrap font-medium shadow-sm transition transform hover:scale-105";
+                box.appendChild(btn);
+            });
+        }
+
+        function populateManualDishSelect() {
+            const sel = document.getElementById('manual-dish-select');
+            const prev = sel.value;
+            sel.innerHTML = MENU_DATA.map(m => `<option value="${m.id}">${m.name} (฿${m.price})</option>`).join('');
+            if (prev && MENU_DATA.some(m => String(m.id) === prev)) sel.value = prev;
+        }
+
+        window.onload = function() {
+            initAuth();
+            if (URL_TABLE > 0) {
+                const link = document.querySelector('[onclick="changeTablePrompt()"]');
+                if (link) link.classList.add('hidden');
+            }
+            renderCategoryButtons();
+            renderMenuList();
+            updateCartUI();
+            renderKanbanOrders();
+            renderPaymentPanel();
+            renderInventoryTable();
+            renderDashboard();
+
+            if (!API_READY) {
+                setSync('nourl');
+                showToast('ยังไม่ได้ตั้งค่า API_URL — ข้อมูลจะยังไม่แสดง');
+                return;
+            }
+            setSync('loading');
+            refresh(true);
+            setInterval(() => refresh(), POLL_MS);
+            setInterval(renderKanbanOrders, 30000); // อัปเดตข้อความ "x นาทีที่แล้ว"
+        };
+
+        // =====================================================
+        //  ภาษา (ไทย / English / Bahasa Melayu)
+        //  ข้อความต้นฉบับเป็นภาษาไทย แปลอัตโนมัติจากตารางด้านล่าง
+        //  เพิ่มคำใหม่: เพิ่มบรรทัด 'ไทย': ['English', 'Melayu'] ในตาราง
+        // =====================================================
+        let LANG = localStorage.getItem('lang') || 'TH';
+        let SESSION = JSON.parse(sessionStorage.getItem('session') || 'null');
+        const ORIG = new WeakMap();
+        const PH = new WeakMap();
+        const I18N = {
+            'QR โต๊ะ': ['Table QR', 'QR Meja'],
+            'QR Code ประจำโต๊ะ': ['Table QR Codes', 'Kod QR Meja'],
+            'จำนวนโต๊ะ': ['Number of tables', 'Bilangan meja'],
+            'สร้าง QR': ['Generate QR', 'Jana QR'],
+            'พิมพ์': ['Print', 'Cetak'],
+            'สแกนเพื่อสั่งอาหาร': ['Scan to order', 'Imbas untuk pesan'],
+            'ยังไม่มีข้อมูลการขายวันนี้': ['No sales yet today', 'Belum ada jualan hari ini'],
+            'เฉพาะบิลที่ชำระแล้ว': ['Paid bills only', 'Bil berbayar sahaja'],
+            'ออเดอร์ที่ชำระแล้ววันนี้': ['Paid orders today', 'Pesanan berbayar hari ini'],
+            'ยอดขาย ÷ จำนวนออเดอร์': ['Sales ÷ orders', 'Jualan ÷ pesanan'],
+            'เลขพร้อมเพย์ (เบอร์โทร / บัตรประชาชน)': ['PromptPay ID (phone / national ID)', 'ID PromptPay (telefon / ID negara)'],
+            'บันทึก': ['Save', 'Simpan'],
+            'ใส่เลขพร้อมเพย์ของร้านก่อน เพื่อสร้าง QR': ['Enter the shop PromptPay ID to generate the QR', 'Masukkan ID PromptPay kedai untuk jana QR'],
+            'ไม่สามารถสร้าง QR ได้ ตรวจสอบเลขพร้อมเพย์': ['Cannot generate QR. Check the PromptPay ID', 'Tidak dapat jana QR. Semak ID PromptPay'],
+            'ระบบร้านอาหาร': ['Restaurant System', 'Sistem Restoran'],
+            'ระบบบริหารจัดการ & สแกนสั่งอาหาร': ['Management & QR Ordering', 'Pengurusan & Pesanan QR'],
+            'ลูกค้า (สั่งอาหาร)': ['Customer (Order)', 'Pelanggan (Pesan)'],
+            'จัดการร้าน (POS/ครัว/สต็อก)': ['Staff (POS/Kitchen/Stock)', 'Staf (POS/Dapur/Stok)'],
+            'ค้นหาชื่ออาหาร หรือเครื่องดื่ม...': ['Search dish or drink...', 'Cari hidangan atau minuman...'],
+            'เช่น ไม่ใส่ผักชี, เผ็ดน้อย, แยกน้ำซุป': ['e.g. no coriander, less spicy, soup on the side', 'cth. tiada ketumbar, kurang pedas, sup berasingan'],
+            'ทั้งหมด': ['All', 'Semua'],
+            'เลือกเนื้อสัตว์': ['Choose meat', 'Pilih daging'],
+            'ไก่': ['Chicken', 'Ayam'],
+            'เนื้อ': ['Beef', 'Daging lembu'],
+            'ทะเล': ['Seafood', 'Makanan laut'],
+            'เพิ่ม': ['Add', 'Tambah'],
+            'ไม่พบรายการอาหารที่ค้นหา': ['No dishes found', 'Tiada hidangan dijumpai'],
+            'ตะกร้าของฉัน': ['My Cart', 'Troli Saya'],
+            'ดูตะกร้าสั่งอาหาร': ['View cart', 'Lihat troli'],
+            'ไม่มีรายการในตะกร้า': ['Cart is empty', 'Troli kosong'],
+            'หมายเลขโต๊ะ': ['Table No.', 'No. Meja'],
+            'หมายเหตุถึงร้าน (ไม่บังคับ)': ['Note to kitchen (optional)', 'Nota kepada dapur (pilihan)'],
+            'ยอดรวมอาหาร': ['Subtotal', 'Jumlah kecil'],
+            'ภาษี / ค่าบริการ': ['Tax / Service', 'Cukai / Caj servis'],
+            'ยอดรวมทั้งหมด': ['Grand total', 'Jumlah keseluruhan'],
+            'ยืนยันสั่งอาหาร': ['Confirm order', 'Sahkan pesanan'],
+            'บันทึกออเดอร์': ['Submit order', 'Hantar pesanan'],
+            'สแกน QR เพื่อสั่งอาหาร': ['Scan QR to order', 'Imbas QR untuk pesan'],
+            'ออเดอร์ใหม่': ['New', 'Baharu'],
+            'กำลังทำ': ['Cooking', 'Dimasak'],
+            'พร้อมเสิร์ฟ': ['Ready', 'Sedia'],
+            'โต๊ะ': ['Table', 'Meja'],
+            'เปลี่ยนโต๊ะ': ['Change table', 'Tukar meja'],
+            'ยกเลิก': ['Cancel', 'Batal'],
+            'เลือกเมนูอาหาร': ['Select dish', 'Pilih hidangan'],
+            'เลือกวัตถุดิบ': ['Select ingredient', 'Pilih bahan'],
+            'จำนวน': ['Qty', 'Kuantiti'],
+            'บันทึกข้อมูลเรียบร้อยแล้ว': ['Saved successfully', 'Berjaya disimpan'],
+            'กำลังบันทึกข้อมูล กรุณารอสักครู่...': ['Saving, please wait...', 'Sedang menyimpan, sila tunggu...'],
+            'ประมวลการชำระเงิน': ['Payment', 'Pembayaran'],
+            'โต๊ะที่มีออเดอร์รอนาน/รอชำระ': ['Tables waiting for payment', 'Meja menunggu bayaran'],
+            'ไม่มีโต๊ะค้างชำระ': ['No pending tables', 'Tiada meja tertunggak'],
+            'เลือกโต๊ะที่ต้องการเช็คบิลและรับชำระเงิน': ['Select a table to check out', 'Pilih meja untuk bayaran'],
+            'ยอดชำระทั้งหมด': ['Total due', 'Jumlah perlu dibayar'],
+            'เลือกช่องทางชำระเงิน': ['Select payment method', 'Pilih kaedah pembayaran'],
+            'เงินสด': ['Cash', 'Tunai'],
+            'บัตรเครดิต/เดบิต': ['Card', 'Kad'],
+            'QR พร้อมเพย์': ['PromptPay QR', 'QR PromptPay'],
+            'แตะหรือเสียบบัตรที่เครื่อง EDC': ['Tap or insert card on EDC machine', 'Ketik atau masukkan kad pada mesin EDC'],
+            'รับเงินสดมา (บาท)': ['Cash received (THB)', 'Tunai diterima (THB)'],
+            'เงินทอน:': ['Change:', 'Baki:'],
+            'ยืนยันการชำระเงิน': ['Confirm payment', 'Sahkan pembayaran'],
+            'ไม่มีรายการอาหารสำหรับโต๊ะนี้': ['No orders for this table', 'Tiada pesanan untuk meja ini'],
+            'สต็อกวัตถุดิบ': ['Ingredient Stock', 'Stok Bahan'],
+            'วัตถุดิบ': ['Ingredient', 'Bahan'],
+            'คงเหลือ': ['In stock', 'Baki'],
+            'ขั้นต่ำ': ['Min', 'Min'],
+            'หน่วย': ['Unit', 'Unit'],
+            'การกระทำ': ['Action', 'Tindakan'],
+            'สถานะ': ['Status', 'Status'],
+            'สั่งซื้อเพิ่ม': ['Reorder', 'Tempah semula'],
+            'ใกล้หมด': ['Low', 'Hampir habis'],
+            'รายการใกล้หมด - ควรสั่งซื้อเพิ่ม': ['items low - reorder soon', 'item hampir habis - tempah semula'],
+            'ปรับปรุง / เติมสต็อกวัตถุดิบ': ['Adjust / Restock ingredients', 'Laras / Isi semula bahan'],
+            'เติมสต็อก': ['Restock', 'Isi semula'],
+            'ปรับปรุงสต็อก': ['Adjust stock', 'Laras stok'],
+            'จำนวนที่เพิ่ม (+)': ['Amount to add (+)', 'Jumlah tambah (+)'],
+            'บันทึกการเติม': ['Save restock', 'Simpan isi semula'],
+            'ภาพรวมประจำวันนี้': ["Today's overview", 'Ringkasan hari ini'],
+            'สรุปยอดขาย / แดชบอร์ด': ['Sales Summary / Dashboard', 'Ringkasan Jualan / Papan Pemuka'],
+            'ยอดขายวันนี้': ["Today's sales", 'Jualan hari ini'],
+            'บิลเฉลี่ย/โต๊ะ': ['Avg bill/table', 'Bil purata/meja'],
+            'ยอดขายรายชั่วโมง': ['Hourly sales', 'Jualan sejam'],
+            'เมนูขายดีวันนี้': ["Today's best sellers", 'Hidangan terlaris hari ini'],
+            'ชื่อเมนู': ['Menu item', 'Item menu'],
+            'จำนวนที่ขายได้': ['Units sold', 'Unit terjual'],
+            'อันดับ 1 - 5': ['Rank 1 - 5', 'Kedudukan 1 - 5'],
+            'ข้อมูลแบบเรียลไทม์': ['Real-time data', 'Data masa nyata'],
+            'อัปเดตอัตโนมัติ • วันนี้': ['Auto-updating • today', 'Kemas kini automatik • hari ini'],
+            'วันนี้ (10:00 - 20:00)': ['Today (10:00 - 20:00)', 'Hari ini (10:00 - 20:00)'],
+            'ออนไลน์': ['Online', 'Dalam talian'],
+            'กำลังเชื่อมต่อ...': ['Connecting...', 'Menyambung...'],
+            'เชื่อมต่อ Google Sheet': ['Connected to Google Sheet', 'Disambung ke Google Sheet'],
+            'เชื่อมต่อไม่ได้': ['Connection failed', 'Gagal menyambung'],
+            'ยังไม่ได้ตั้งค่า API_URL': ['API_URL not set', 'API_URL belum ditetapkan'],
+            'ออกจากระบบ': ['Log out', 'Log keluar'],
+            'ออกจากระบบแล้ว': ['Logged out', 'Telah log keluar'],
+            'เจ้าของร้าน': ['Owner', 'Pemilik'],
+            'พนักงาน': ['Staff', 'Staf'],
+            'เข้าสู่ระบบพนักงาน / เจ้าของร้าน': ['Staff & Owner Login', 'Log Masuk Staf & Pemilik'],
+            'สำหรับพนักงานและเจ้าของร้านเท่านั้น': ['For staff and owner only', 'Untuk staf dan pemilik sahaja'],
+            'ชื่อผู้ใช้': ['Username', 'Nama pengguna'],
+            'รหัสผ่าน': ['Password', 'Kata laluan'],
+            'เข้าสู่ระบบ': ['Log in', 'Log masuk'],
+            'ลูกค้า? สแกน QR บนโต๊ะได้เลย': ['Customer? Just scan the QR code at your table', 'Pelanggan? Imbas kod QR di meja anda'],
+            'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน': ['Please enter username and password', 'Sila masukkan nama pengguna dan kata laluan'],
+            'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง': ['Wrong username or password', 'Nama pengguna atau kata laluan salah'],
+            'บัญชีนี้ถูกปิดใช้งาน': ['This account is disabled', 'Akaun ini dinyahaktifkan'],
+            'กรุณาเข้าสู่ระบบ': ['Please log in', 'Sila log masuk']
+        };
+        // รูปแบบข้อความที่มีตัวเลขหรือชื่อ (ใช้ $1 แทนค่าที่เปลี่ยน)
+        const PATTERNS = [
+            { re: /^(\d+) รายการ$/, EN: '$1 items', MS: '$1 item' },
+            { re: /^(\d+) ออเดอร์$/, EN: '$1 orders', MS: '$1 pesanan' },
+            { re: /^โต๊ะ (\d+)$/, EN: 'Table $1', MS: 'Meja $1' },
+            { re: /^โต๊ะ (\d+) • ยอดที่ต้องชำระ$/, EN: 'Table $1 • Amount due', MS: 'Meja $1 • Jumlah perlu dibayar' },
+            { re: /^ยินดีต้อนรับ (.+)$/, EN: 'Welcome $1', MS: 'Selamat datang $1' },
+            { re: /^บันทึกไม่สำเร็จ: (.+)$/, EN: 'Save failed: $1', MS: 'Gagal simpan: $1' }
+        ];
+
+        function known(t) {
+            return I18N[t] !== undefined || PATTERNS.some(p => p.re.test(t));
+        }
+        function tr(th) {
+            if (LANG === 'TH') return th;
+            const i = LANG === 'EN' ? 0 : 1;
+            if (I18N[th]) return I18N[th][i];
+            for (const p of PATTERNS) {
+                const m = th.match(p.re);
+                if (m) return (LANG === 'EN' ? p.EN : p.MS).replace(/\$(\d)/g, (_, k) => m[k]);
+            }
+            return th;
+        }
+        // แปลข้อความทั้งหน้า รวมถึงข้อความที่ JS สร้างขึ้นภายหลัง
+        function applyLang() {
+            document.documentElement.lang = LANG === 'TH' ? 'th' : (LANG === 'EN' ? 'en' : 'ms');
+            const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            let n;
+            while ((n = w.nextNode())) nodes.push(n);
+            for (const node of nodes) {
+                const p = node.parentElement;
+                if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE') continue;
+                let key = ORIG.get(node);
+                if (key === undefined) {
+                    const t = node.nodeValue.trim();
+                    if (!t || !known(t)) continue;
+                    key = t;
+                    ORIG.set(node, key);
+                }
+                const lead = node.nodeValue.match(/^\s*/)[0];
+                const trail = node.nodeValue.match(/\s*$/)[0];
+                const out = lead + tr(key) + trail;
+                if (node.nodeValue !== out) node.nodeValue = out;
+            }
+            document.querySelectorAll('[placeholder]').forEach(el => {
+                let k = PH.get(el);
+                if (k === undefined) {
+                    k = el.getAttribute('placeholder');
+                    if (!known(k)) return;
+                    PH.set(el, k);
+                }
+                el.setAttribute('placeholder', tr(k));
+            });
+        }
+        let _i18nScheduled = false;
+        const _i18nObs = new MutationObserver(() => {
+            if (_i18nScheduled) return;
+            _i18nScheduled = true;
+            requestAnimationFrame(() => {
+                _i18nScheduled = false;
+                applyLang();
+                _i18nObs.takeRecords(); // ทิ้งการเปลี่ยนแปลงที่เกิดจากการแปลเอง
+            });
+        });
+
+        function setLangButtons() {
+            ['TH', 'EN', 'MS'].forEach(l => {
+                const btn = document.getElementById(`lang-${l}`);
+                if (!btn) return;
+                btn.className = l === LANG
+                    ? "px-2.5 py-1 rounded-md transition text-white bg-brand-600 shadow-sm font-bold"
+                    : "px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white";
+            });
+        }
+        function setLanguage(lang) {
+            LANG = lang;
+            localStorage.setItem('lang', lang);
+            setLangButtons();
+            applyLang();
+        }
+
+        // =====================================================
+        //  ระบบล็อกอิน (พนักงาน / เจ้าของร้าน)
+        //  ลูกค้าไม่ต้องล็อกอิน ใช้หน้าสั่งอาหารได้เลย
+        // =====================================================
+        function initAuth() {
+            setLangButtons();
+            applyLang();
+            _i18nObs.observe(document.body, { childList: true, subtree: true, characterData: true });
+            applyRoleUI();
+        }
+
+        function applyRoleUI() {
+            const isOwner = !!SESSION && SESSION.role === 'owner';
+            const chip = document.getElementById('user-chip');
+            chip.classList.toggle('hidden', !SESSION);
+            chip.classList.toggle('flex', !!SESSION);
+            document.getElementById('user-chip-name').textContent = SESSION ? SESSION.name : '';
+            document.getElementById('user-chip-role').textContent = SESSION ? (isOwner ? 'เจ้าของร้าน' : 'พนักงาน') : '';
+            // พนักงานและเจ้าของร้านเห็นแดชบอร์ดยอดขายได้ทั้งคู่
+            document.getElementById('tab-btn-dashboard').classList.toggle('hidden', !SESSION);
+        }
+
+        function openStaff() {
+            if (SESSION) return switchView('staff');
+            document.getElementById('modal-login').classList.remove('hidden');
+            setTimeout(() => document.getElementById('login-user').focus(), 60);
+        }
+
+        async function doLogin() {
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value;
+            if (!user || !pass) { showToast('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน'); return; }
+            if (!API_READY) { showToast('ยังไม่ได้ตั้งค่า API_URL'); return; }
+            const btn = document.getElementById('btn-login');
+            btn.disabled = true;
+            try {
+                const r = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'login', username: user, password: pass })
+                });
+                const j = await r.json();
+                if (!j.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ');
+                SESSION = { token: j.token, role: j.role, name: j.name };
+                sessionStorage.setItem('session', JSON.stringify(SESSION));
+                document.getElementById('login-pass').value = '';
+                closeModal('modal-login');
+                applyRoleUI();
+                switchView('staff');
+                refresh(true);
+                showToast('ยินดีต้อนรับ ' + SESSION.name);
+            } catch (e) {
+                showToast(e.message);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function logout() {
+            SESSION = null;
+            sessionStorage.removeItem('session');
+            applyRoleUI();
+            switchView('customer');
+            showToast('ออกจากระบบแล้ว');
+        }
+
+
+        function switchView(view) {
+            const custView = document.getElementById('customer-view');
+            const staffView = document.getElementById('staff-view');
+            const custBtn = document.getElementById('nav-btn-customer');
+            const staffBtn = document.getElementById('nav-btn-staff');
+
+            if (view === 'customer') {
+                custView.classList.remove('hidden');
+                staffView.classList.add('hidden');
+                custBtn.className = "px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 text-white bg-brand-600 shadow-sm";
+                staffBtn.className = "px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 text-slate-300 hover:text-white";
+            } else {
+                custView.classList.add('hidden');
+                staffView.classList.remove('hidden');
+                staffBtn.className = "px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 text-white bg-brand-600 shadow-sm";
+                custBtn.className = "px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 text-slate-300 hover:text-white";
+            }
+        }
+
+        // บนมือถือ: เปิด/ปิดตะกร้า (bottom sheet) | บนจอใหญ่: ตะกร้าอยู่ด้านขวาตลอด
+        function switchCustomerSubView(sub) {
+            const cartEl = document.getElementById('cust-page-cart');
+            const icon = document.getElementById('cart-sheet-icon');
+            const open = sub === 'cart';
+            cartEl.classList.toggle('open', open);
+            if (icon) icon.className = open ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up';
+        }
+        function toggleCustomerCart() {
+            if (window.innerWidth >= 1024) return;
+            const open = document.getElementById('cust-page-cart').classList.contains('open');
+            switchCustomerSubView(open ? 'menu' : 'cart');
+        }
+
+        function filterCategory(cat) {
+            currentCategoryFilter = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.className = btn.dataset.cat === cat ? "cat-btn active bg-gray-800 text-white px-5 py-2 rounded-full whitespace-nowrap font-bold shadow-md transition transform hover:scale-105" : "cat-btn bg-white text-gray-600 hover:bg-gray-50 px-5 py-2 rounded-full whitespace-nowrap font-medium shadow-sm transition transform hover:scale-105";
+            });
+            renderMenuList();
+        }
+
+        function renderMenuList() {
+            const container = document.getElementById('food-item-list');
+            const searchQuery = document.getElementById('menu-search').value.toLowerCase();
+            container.innerHTML = '';
+
+            const filtered = MENU_DATA.filter(item => {
+                const matchCat = (currentCategoryFilter === 'all') || (item.category === currentCategoryFilter);
+                const matchSearch = item.name.toLowerCase().includes(searchQuery) || String(item.desc || '').toLowerCase().includes(searchQuery);
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                let msg = 'ไม่พบรายการอาหารที่ค้นหา', cls = 'text-gray-400';
+                if (!MENU_DATA.length) {
+                    if (LOAD_ERR) { msg = 'โหลดเมนูไม่สำเร็จ: ' + LOAD_ERR + ' (ตรวจ API_URL และการ Deploy แบบ Anyone)'; cls = 'text-rose-500'; }
+                    else if (!LAST_DATA_META) { msg = 'กำลังโหลดเมนู...'; }
+                    else { msg = 'เชื่อมต่อชีตได้ แต่ไม่พบรายการเมนู — ตรวจชีต Menu ว่ามีข้อมูล ช่อง id/name ไม่ว่าง และ active ติ๊กถูก และ Deploy ผูกกับสเปรดชีตไฟล์ที่ถูกต้อง'; cls = 'text-amber-600'; }
+                }
+                container.innerHTML = `<div class="col-span-full text-center ${cls} py-10 text-xs px-4">${msg}</div>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col overflow-hidden relative group hover:shadow-lg cursor-pointer transition-all transform hover:-translate-y-1 card-in";
+                card.onclick = () => addToCart(item.id);
+                card.innerHTML = `
+                    <div class="h-28 md:h-36 bg-gray-200 w-full overflow-hidden relative">
+                        ${item.image
+                            ? `<img src="${item.image}" alt="${item.name}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.outerHTML='<div class=&quot;w-full h-full bg-brand-50 flex items-center justify-center text-4xl&quot;>🍽️</div>'">`
+                            : `<div class="w-full h-full bg-brand-50 flex items-center justify-center text-4xl">🍽️</div>`}
+                    </div>
+                    <div class="p-3 md:p-4 flex flex-col flex-1">
+                        <h3 class="font-bold text-gray-800 text-sm md:text-base leading-tight mb-1 line-clamp-2">${item.name}</h3>
+                        ${item.desc ? `<p class="text-gray-400 text-[11px] line-clamp-2">${item.desc}</p>` : ''}
+                        <div class="mt-auto flex justify-between items-end pt-2">
+                            <span class="text-brand-600 font-bold text-base md:text-lg">฿${item.price}</span>
+                            <button class="bg-gray-100 text-gray-700 rounded-xl p-2 px-3 md:px-4 text-xs font-bold group-hover:bg-brand-500 group-hover:text-white transition-colors shadow-sm">
+                                <i class="fa-solid fa-plus md:mr-1"></i> <span class="hidden md:inline">เพิ่ม</span>
+                            </button>
+                        </div>
+                    </div>`;
+                container.appendChild(card);
+            });
+        }
+
+        // ===== ตัวเลือกเนื้อสัตว์ =====
+        // เมนูที่ต้องเลือกเนื้อ: ถ้าชีตส่งคอลัมน์ meatOptions มา (true/1/"TRUE"/"Y") จะใช้ค่านั้นก่อน
+        // ถ้าไม่มี จะเดาจากชื่อหมวด/ชื่อเมนู ตามคำใน MEAT_KEYWORDS (แก้ได้ตามร้าน)
+        const MEAT_KEYWORDS = ['ข้าวผัด', 'ข้าวกะเพรา', 'ผัดซีอิ๊ว', 'ราดหน้า', 'สุกี้', 'ข้าวไข่ข้น', 'ข้าวกระเทียม', 'มาม่า'];
+        const MEAT_CHOICES = [
+            { key: 'chicken', th: 'ไก่', icon: '🍗' },
+            { key: 'beef', th: 'เนื้อ', icon: '🥩' },
+            { key: 'seafood', th: 'ทะเล', icon: '🦐' }
+        ];
+        let pendingMeatItemId = null;
+
+        function meatLabel(key) {
+            const c = MEAT_CHOICES.find(x => x.key === key);
+            return c ? c.th : '';
+        }
+        function needsMeat(item) {
+            if (item.meatOptions !== undefined && item.meatOptions !== '') {
+                return [true, 1, '1', 'true', 'TRUE', 'True', 'Y', 'y', 'yes'].includes(item.meatOptions);
+            }
+            const text = `${item.category || ''} ${item.name || ''}`;
+            return MEAT_KEYWORDS.some(k => text.includes(k));
+        }
+
+        function addToCart(itemId) {
+            const item = MENU_DATA.find(m => m.id === itemId);
+            if (!item) return;
+            if (needsMeat(item)) { openMeatModal(itemId); return; }
+            processAddToCart(itemId, '');
+        }
+
+        function processAddToCart(itemId, opt) {
+            const item = MENU_DATA.find(m => m.id === itemId);
+            const key = itemId + (opt ? '_' + opt : '');
+            const existing = cart.find(c => c.key === key);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ key, id: item.id, name: item.name, price: item.price, qty: 1, opt });
+            }
+            updateCartUI();
+            showToast(`เพิ่ม "${item.name}${opt ? ' (' + meatLabel(opt) + ')' : ''}" ลงในตะกร้าแล้ว`);
+        }
+
+        function openMeatModal(itemId) {
+            pendingMeatItemId = itemId;
+            const item = MENU_DATA.find(m => m.id === itemId);
+            document.getElementById('meat-modal-dish').innerText = item ? item.name : '';
+            document.getElementById('meat-option-buttons').innerHTML = MEAT_CHOICES.map(c => `
+                <button onclick="confirmMeat('${c.key}')" class="w-full bg-white hover:bg-brand-50 border-2 border-gray-100 hover:border-brand-200 text-gray-700 font-bold p-3 rounded-2xl transition shadow-sm flex items-center gap-4 active:scale-95">
+                    <span class="w-14 h-14 rounded-xl bg-brand-50 flex items-center justify-center text-3xl">${c.icon}</span>
+                    <span class="text-lg flex-1 text-left">${c.th}</span>
+                </button>`).join('') +
+                `<button onclick="closeMeatModal()" class="w-full bg-gray-100 text-gray-500 font-bold py-3.5 rounded-2xl mt-2">ยกเลิก</button>`;
+            document.getElementById('modal-meat').classList.remove('hidden');
+        }
+        function closeMeatModal() {
+            document.getElementById('modal-meat').classList.add('hidden');
+            pendingMeatItemId = null;
+        }
+        function confirmMeat(opt) {
+            if (pendingMeatItemId != null) processAddToCart(pendingMeatItemId, opt);
+            closeMeatModal();
+        }
+
+        function updateCartQty(key, delta) {
+            const idx = cart.findIndex(c => c.key === key);
+            if (idx > -1) {
+                cart[idx].qty += delta;
+                if (cart[idx].qty <= 0) {
+                    cart.splice(idx, 1);
+                }
+            }
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const cartBadge = document.getElementById('cart-badge-count');
+            const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
+            const subtotal = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+
+            if (totalQty > 0) {
+                cartBadge.innerText = totalQty;
+                cartBadge.classList.remove('hidden');
+            } else {
+                cartBadge.classList.add('hidden');
+            }
+
+            document.getElementById('sticky-cart-qty').innerText = `${totalQty} รายการ`;
+            document.getElementById('sticky-cart-price').innerText = `฿${subtotal}`;
+            document.getElementById('cart-table-display').innerText = currentTable;
+            document.getElementById('customer-table-num').innerText = currentTable;
+            document.getElementById('cart-item-count-text').innerText = `${totalQty} รายการ`;
+            document.getElementById('cart-summary-subtotal').innerText = `฿${subtotal}`;
+            document.getElementById('cart-summary-tax').innerText = `฿0`;
+            document.getElementById('cart-summary-total').innerText = `฿${subtotal}`;
+
+            const container = document.getElementById('cart-items-container');
+            container.innerHTML = '';
+
+            if (cart.length === 0) {
+                container.innerHTML = `<div class="text-center text-gray-400 mt-16 text-sm flex flex-col items-center"><div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-3"><i class="fa-solid fa-basket-shopping text-4xl text-gray-300"></i></div><p>ไม่มีรายการในตะกร้า</p></div>`;
+                return;
+            }
+
+            cart.forEach(item => {
+                const el = document.createElement('div');
+                el.className = "flex justify-between items-center bg-white p-3 rounded-xl border border-gray-100 shadow-sm card-in";
+                el.innerHTML = `
+                    <div class="flex-1 min-w-0 pr-2">
+                        <h4 class="font-bold text-sm text-gray-800 leading-tight mb-1">${item.name}${item.opt ? ` <span class="text-brand-600 text-xs font-medium bg-brand-50 px-1.5 rounded">(${meatLabel(item.opt)})</span>` : ''}</h4>
+                        <p class="text-xs text-gray-500">฿${item.price}</p>
+                    </div>
+                    <div class="flex items-center gap-1 bg-gray-50 rounded-lg border border-gray-200 p-1">
+                        <button onclick="updateCartQty('${item.key}', -1)" class="w-7 h-7 bg-white border border-gray-200 rounded-md text-gray-600 shadow-sm active:scale-95"><i class="fa-solid fa-minus text-xs"></i></button>
+                        <span class="w-6 text-center text-sm font-bold">${item.qty}</span>
+                        <button onclick="updateCartQty('${item.key}', 1)" class="w-7 h-7 bg-brand-500 text-white rounded-md shadow-sm active:scale-95"><i class="fa-solid fa-plus text-xs"></i></button>
+                    </div>
+                    <button onclick="updateCartQty('${item.key}', -${item.qty})" class="ml-2 w-8 h-8 bg-red-50 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-colors"><i class="fa-solid fa-trash-can text-sm"></i></button>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        async function submitCustomerOrder() {
+            if (cart.length === 0) {
+                showToast('กรุณาเลือกรายการอาหารก่อนสั่งซื้อ');
+                return;
+            }
+            const table = currentTable;
+            const ok = await act(
+                { action: 'addOrder', table, items: cart.map(c => ({ id: c.id, qty: c.qty, opt: c.opt || '' })), note: (document.getElementById('kitchen-note').value || '').trim() },
+                `ส่งออเดอร์โต๊ะ ${table} เรียบร้อยแล้ว!`
+            );
+            if (ok) {
+                cart = [];
+                document.getElementById('kitchen-note').value = '';
+                updateCartUI();
+                switchCustomerSubView('menu');
+            }
+        }
+
+        function changeTablePrompt() {
+            const input = prompt('กรุณาระบุหมายเลขโต๊ะ:', currentTable);
+            if (input && !isNaN(input)) {
+                currentTable = parseInt(input);
+                document.getElementById('customer-table-num').innerText = currentTable;
+                updateCartUI();
+            }
+        }
+
+        function renderKanbanOrders() {
+            const colNew = document.getElementById('col-new-orders');
+            const colCooking = document.getElementById('col-cooking-orders');
+            const colReady = document.getElementById('col-ready-orders');
+
+            colNew.innerHTML = '';
+            colCooking.innerHTML = '';
+            colReady.innerHTML = '';
+
+            const newOrds = ORDERS.filter(o => o.status === 'new');
+            const cookingOrds = ORDERS.filter(o => o.status === 'cooking');
+            const readyOrds = ORDERS.filter(o => o.status === 'ready');
+
+            document.getElementById('count-new-orders').innerText = newOrds.length;
+            document.getElementById('count-cooking-orders').innerText = cookingOrds.length;
+            document.getElementById('count-ready-orders').innerText = readyOrds.length;
+
+            // Render New Orders
+            newOrds.forEach(ord => {
+                const card = createOrderCardHtml(ord, 'cooking', 'รับออเดอร์ (เริ่มทำ)', 'bg-red-600 hover:bg-red-700 text-white');
+                colNew.appendChild(card);
+            });
+
+            // Render Cooking Orders
+            cookingOrds.forEach(ord => {
+                const card = createOrderCardHtml(ord, 'ready', 'ทำเสร็จแล้ว (พร้อมเสิร์ฟ)', 'bg-amber-600 hover:bg-amber-700 text-white');
+                colCooking.appendChild(card);
+            });
+
+            // Render Ready Orders
+            readyOrds.forEach(ord => {
+                const card = createOrderCardHtml(ord, 'served', 'เสิร์ฟเรียบร้อย', 'bg-emerald-600 hover:bg-emerald-700 text-white');
+                colReady.appendChild(card);
+            });
+        }
+
+        function createOrderCardHtml(ord, nextStatus, btnText, btnStyle) {
+            const el = document.createElement('div');
+            el.className = "bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2 text-xs";
+            
+            const itemListHtml = ord.items.map(i => `<div class="flex justify-between text-slate-700 font-medium"><span>${i.name}${i.opt ? ` (${meatLabel(i.opt)})` : ''} x${i.qty}</span><span>฿${i.price * i.qty}</span></div>`).join('');
+
+            el.innerHTML = `
+                <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+                    <span class="font-extrabold text-slate-900 text-sm">โต๊ะ ${ord.table}</span>
+                    <span class="text-[10px] text-slate-400 font-medium">${timeAgo(ord.createdAt)}</span>
+                </div>
+                <div class="space-y-1 py-1">
+                    ${itemListHtml}
+                </div>
+                <div class="pt-2 border-t border-slate-100 flex justify-between items-center">
+                    <span class="font-bold text-slate-900">รวม ฿${ord.total}</span>
+                    <button onclick="advanceOrderStatus('${ord.id}', '${nextStatus}')" class="${btnStyle} px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-sm transition">
+                        ${btnText}
+                    </button>
+                </div>
+            `;
+            return el;
+        }
+
+        async function advanceOrderStatus(orderId, nextStatus) {
+            const ord = ORDERS.find(o => o.id === orderId);
+            if (!ord) return;
+            await act(
+                { action: 'setStatus', id: orderId, status: nextStatus },
+                `อัปเดตสถานะออเดอร์โต๊ะ ${ord.table} เรียบร้อยแล้ว`,
+                () => { ord.status = nextStatus; renderKanbanOrders(); renderPaymentPanel(); }
+            );
+        }
+
+        function openNewOrderModal() {
+            document.getElementById('modal-new-order').classList.remove('hidden');
+        }
+
+        async function submitManualOrder() {
+            const tbl = parseInt(document.getElementById('manual-table-num').value) || 1;
+            const dishId = parseInt(document.getElementById('manual-dish-select').value);
+            const qty = parseInt(document.getElementById('manual-dish-qty').value) || 1;
+            if (!dishId) {
+                showToast('ยังไม่มีเมนูให้เลือก');
+                return;
+            }
+            const ok = await act(
+                { action: 'addOrder', table: tbl, items: [{ id: dishId, qty }] },
+                `บันทึกออเดอร์โต๊ะ ${tbl} เรียบร้อยแล้ว`
+            );
+            if (ok) closeModal('modal-new-order');
+        }
+
+        function switchStaffSubTab(tab) {
+            if (tab === 'qr') initQrTab();
+            ['pos', 'payment', 'inventory', 'dashboard', 'qr'].forEach(t => {
+                const p = document.getElementById(`staff-page-${t}`);
+                const b = document.getElementById(`tab-btn-${t}`);
+                if (t === tab) {
+                    p.classList.remove('hidden');
+                    b.className = "staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 bg-brand-600 text-white shadow-sm transition font-bold";
+                } else {
+                    p.classList.add('hidden');
+                    b.className = "staff-tab-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100 transition";
+                }
+            });
+        }
+
+        function renderPaymentPanel() {
+            const listContainer = document.getElementById('payment-table-list');
+            listContainer.innerHTML = '';
+
+            // Unique tables with active non-paid orders
+            const activeTables = [...new Set(ORDERS.filter(o => o.status !== 'paid').map(o => o.table))];
+
+            if (activeTables.length === 0) {
+                listContainer.innerHTML = `<div class="text-xs text-slate-400 p-4 text-center">ไม่มีโต๊ะค้างชำระ</div>`;
+            } else {
+                activeTables.forEach(tbl => {
+                    const tblOrders = ORDERS.filter(o => o.table === tbl && o.status !== 'paid');
+                    const totalTblAmt = tblOrders.reduce((s, o) => s + o.total, 0);
+                    
+                    const btn = document.createElement('button');
+                    btn.onclick = () => selectPaymentTable(tbl);
+                    btn.className = `w-full text-left p-3 rounded-xl border flex justify-between items-center transition ${tbl === activeCheckoutTable ? 'border-brand-500 bg-brand-50 text-brand-700 font-bold' : 'border-slate-200 hover:bg-slate-50'}`;
+                    btn.innerHTML = `
+                        <div>
+                            <span class="text-xs font-bold block">โต๊ะ ${tbl}</span>
+                            <span class="text-[10px] text-slate-500">${tblOrders.length} ออเดอร์</span>
+                        </div>
+                        <span class="text-sm font-extrabold text-brand-600">฿${totalTblAmt}</span>
+                    `;
+                    listContainer.appendChild(btn);
+                });
+            }
+
+            if (activeTables.length && !activeTables.includes(activeCheckoutTable)) activeCheckoutTable = activeTables[0];
+            selectPaymentTable(activeCheckoutTable);
+        }
+
+        function selectPaymentTable(tbl) {
+            activeCheckoutTable = tbl;
+            const tblOrders = ORDERS.filter(o => o.table === tbl && o.status !== 'paid');
+            const totalAmt = tblOrders.reduce((s, o) => s + o.total, 0);
+
+            document.getElementById('checkout-table-title').innerText = `โต๊ะ ${tbl} • ยอดที่ต้องชำระ`;
+            document.getElementById('checkout-total-price').innerText = `฿${totalAmt}`;
+
+            // Render item list breakdown
+            const itemsList = document.getElementById('checkout-items-list');
+            itemsList.innerHTML = '';
+
+            if (tblOrders.length === 0) {
+                itemsList.innerHTML = `<div class="text-slate-400 text-center py-2">ไม่มีรายการอาหารสำหรับโต๊ะนี้</div>`;
+            } else {
+                tblOrders.forEach(ord => {
+                    ord.items.forEach(i => {
+                        const row = document.createElement('div');
+                        row.className = "flex justify-between items-center";
+                        row.innerHTML = `<span>${i.name}${i.opt ? ` (${meatLabel(i.opt)})` : ''} x${i.qty}</span><span class="font-bold">฿${i.price * i.qty}</span>`;
+                        itemsList.appendChild(row);
+                    });
+                });
+            }
+
+            selectPaymentMethod(activePaymentMethod);
+        }
+
+        // ===== PromptPay QR (EMVCo / Thai QR Payment) =====
+        const DEFAULT_PROMPTPAY_ID = '006990414220985'; // e-Wallet ID ถอดจาก QR ของร้าน
+        function getPromptPayId() {
+            try { return localStorage.getItem('promptpay_id') || DEFAULT_PROMPTPAY_ID; } catch (e) { return DEFAULT_PROMPTPAY_ID; }
+        }
+        function savePromptPayId(v) {
+            try { localStorage.setItem('promptpay_id', (v || '').replace(/\D/g, '')); } catch (e) {}
+            selectPaymentMethod('qr');
+        }
+        function crc16ccitt(str) {
+            let crc = 0xFFFF;
+            for (let i = 0; i < str.length; i++) {
+                crc ^= str.charCodeAt(i) << 8;
+                for (let b = 0; b < 8; b++) {
+                    crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+                    crc &= 0xFFFF;
+                }
+            }
+            return crc.toString(16).toUpperCase().padStart(4, '0');
+        }
+        function tlv(tag, val) {
+            return tag + String(val.length).padStart(2, '0') + val;
+        }
+        function buildPromptPayPayload(id, amount) {
+            id = (id || '').replace(/\D/g, '');
+            let tag, val;
+            if (id.length === 13) { tag = '02'; val = id; }                       // เลขบัตรประชาชน / ภาษี
+            else if (id.length === 15) { tag = '03'; val = id; }                  // e-Wallet
+            else if (id.length >= 9 && id.length <= 10) {                         // เบอร์มือถือ
+                tag = '01'; val = ('0066' + id.replace(/^0/, '')).padStart(13, '0');
+            } else return null;
+            const merchant = tlv('00', 'A000000677010111') + tlv(tag, val);
+            let payload = tlv('00', '01') +
+                tlv('01', amount > 0 ? '12' : '11') +
+                tlv('29', merchant) +
+                tlv('53', '764') +
+                (amount > 0 ? tlv('54', Number(amount).toFixed(2)) : '') +
+                tlv('58', 'TH') +
+                '6304';
+            return payload + crc16ccitt(payload);
+        }
+        function renderPromptPayQR(totalAmt) {
+            const box = document.getElementById('promptpay-qr-box');
+            if (!box) return;
+            const id = getPromptPayId();
+            if (!id) {
+                box.innerHTML = '<p class="text-[11px] text-amber-600 py-4 px-2">ใส่เลขพร้อมเพย์ของร้านก่อน เพื่อสร้าง QR</p>';
+                return;
+            }
+            const payload = buildPromptPayPayload(id, totalAmt);
+            if (!payload || typeof qrcode === 'undefined') {
+                box.innerHTML = '<p class="text-[11px] text-rose-500 py-4 px-2">ไม่สามารถสร้าง QR ได้ ตรวจสอบเลขพร้อมเพย์</p>';
+                return;
+            }
+            const qr = qrcode(0, 'M');
+            qr.addData(payload);
+            qr.make();
+            box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+            const svg = box.querySelector('svg');
+            if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; svg.style.display = 'block'; }
+        }
+
+        function selectPaymentMethod(method) {
+            activePaymentMethod = method;
+            ['cash', 'qr', 'card'].forEach(m => {
+                const btn = document.getElementById(`pay-method-${m}`);
+                if (m === method) {
+                    btn.className = "pay-method-btn border-2 border-brand-500 bg-brand-50 text-brand-700 p-3 rounded-xl flex flex-col items-center gap-1 font-bold text-xs transition";
+                } else {
+                    btn.className = "pay-method-btn border-2 border-slate-200 p-3 rounded-xl flex flex-col items-center gap-1 font-bold text-xs text-slate-600 hover:border-slate-300 transition";
+                }
+            });
+
+            const extraDetails = document.getElementById('payment-extra-details');
+            const tblOrders = ORDERS.filter(o => o.table === activeCheckoutTable && o.status !== 'paid');
+            const totalAmt = tblOrders.reduce((s, o) => s + o.total, 0);
+
+            if (method === 'cash') {
+                extraDetails.innerHTML = `
+                    <div class="space-y-2 text-xs">
+                        <label class="block font-bold text-slate-700">รับเงินสดมา (บาท)</label>
+                        <input type="number" id="cash-received-input" value="${totalAmt}" oninput="calcChange(${totalAmt})" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl font-extrabold text-base text-brand-600">
+                        <div class="flex justify-between items-center pt-1 text-slate-700">
+                            <span>เงินทอน:</span>
+                            <span id="cash-change-amount" class="font-bold text-emerald-600 text-sm">฿0</span>
+                        </div>
+                    </div>
+                `;
+            } else if (method === 'qr') {
+                extraDetails.innerHTML = `
+                    <div class="text-center space-y-2 text-xs py-2">
+                        <p class="font-bold text-slate-700">สแกน QR PromptPay เพื่อรับเงิน ฿${totalAmt}</p>
+                        <div class="bg-white p-3 inline-block rounded-xl border border-slate-200 shadow-sm">
+                            <div id="promptpay-qr-box" class="w-48 h-48 flex items-center justify-center"></div>
+                        </div>
+                        <div class="flex items-center gap-2 max-w-xs mx-auto pt-1">
+                            <input type="tel" id="promptpay-id-input" value="${getPromptPayId()}" placeholder="เลขพร้อมเพย์ (เบอร์โทร / บัตรประชาชน)" class="flex-1 min-w-0 p-2 bg-white border border-slate-300 rounded-lg text-xs">
+                            <button type="button" onclick="savePromptPayId(document.getElementById('promptpay-id-input').value)" class="px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-bold">บันทึก</button>
+                        </div>
+                        <p class="text-[10px] text-slate-400">ตรวจสอบยอดเข้าในบัญชีหลักก่อนกด ยืนยัน</p>
+                    </div>
+                `;
+                renderPromptPayQR(totalAmt);
+            } else {
+                extraDetails.innerHTML = `
+                    <div class="text-center space-y-2 text-xs py-3">
+                        <i class="fa-solid fa-credit-card text-3xl text-brand-500"></i>
+                        <p class="font-bold text-slate-700">แตะหรือเสียบบัตรที่เครื่อง EDC</p>
+                    </div>
+                `;
+            }
+        }
+
+        function calcChange(total) {
+            const input = parseFloat(document.getElementById('cash-received-input').value) || 0;
+            const change = input - total;
+            const el = document.getElementById('cash-change-amount');
+            if (change >= 0) {
+                el.innerText = `฿${change.toFixed(2)}`;
+                el.className = "font-bold text-emerald-600 text-sm";
+            } else {
+                el.innerText = `เงินไม่พอ (ขาด ฿${Math.abs(change).toFixed(2)})`;
+                el.className = "font-bold text-rose-500 text-xs";
+            }
+        }
+
+        async function confirmPaymentAction() {
+            const tblOrders = ORDERS.filter(o => o.table === activeCheckoutTable && o.status !== 'paid');
+            if (tblOrders.length === 0) {
+                showToast('ไม่มีรายการชำระเงินในโต๊ะนี้');
+                return;
+            }
+            const table = activeCheckoutTable;
+            const paidTotal = tblOrders.reduce((s, o) => s + o.total, 0);
+            await act(
+                { action: 'payTable', table, method: activePaymentMethod },
+                `ชำระเงินโต๊ะ ${table} (฿${paidTotal}) สำเร็จ และตัดสต็อกตามสูตรอาหารแล้ว`
+            );
+        }
+
+        function renderInventoryTable() {
+            const tbody = document.getElementById('inventory-table-body');
+            const restockSelect = document.getElementById('restock-item-select');
+            tbody.innerHTML = '';
+            const prevRestock = restockSelect.value;
+            restockSelect.innerHTML = '';
+
+            let lowStockCount = 0;
+
+            INVENTORY.forEach(item => {
+                const isLow = item.qty <= item.min;
+                if (isLow) lowStockCount++;
+
+                const statusBadge = isLow 
+                    ? `<span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full border border-amber-200">ใกล้หมด</span>`
+                    : `<span class="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-1 rounded-full border border-emerald-200">ปกติ</span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = isLow ? "bg-amber-50/40 font-medium" : "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3.5 font-bold text-slate-800">${item.name}</td>
+                    <td class="p-3.5 text-right font-extrabold ${isLow ? 'text-amber-600' : 'text-slate-800'}">${item.qty}</td>
+                    <td class="p-3.5 text-center text-slate-500">${item.unit}</td>
+                    <td class="p-3.5 text-right text-slate-500">${item.min}</td>
+                    <td class="p-3.5 text-center">${statusBadge}</td>
+                    <td class="p-3.5 text-center">
+                        <button onclick="quickAddStock('${item.id}')" class="text-brand-600 hover:text-brand-700 font-bold underline text-xs">
+                            + เติมสต็อก
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                // Option select
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.innerText = `${item.name} (คงเหลือ: ${item.qty} ${item.unit})`;
+                restockSelect.appendChild(opt);
+            });
+
+            if (prevRestock && INVENTORY.some(i => i.id === prevRestock)) restockSelect.value = prevRestock;
+
+            // Update warning banner
+            document.getElementById('low-stock-count-text').innerText = lowStockCount;
+            document.getElementById('dash-kpi-alert').innerText = `${lowStockCount} รายการ`;
+            const alertBox = document.getElementById('inventory-alert-box');
+            const invBadge = document.getElementById('inv-badge-alert');
+
+            if (lowStockCount > 0) {
+                alertBox.classList.remove('hidden');
+                invBadge.classList.remove('hidden');
+            } else {
+                alertBox.classList.add('hidden');
+                invBadge.classList.add('hidden');
+            }
+        }
+
+        function openRestockModal() {
+            document.getElementById('modal-restock').classList.remove('hidden');
+        }
+
+        async function quickAddStock(itemId) {
+            const item = INVENTORY.find(i => i.id === itemId);
+            if (!item) return;
+            await act(
+                { action: 'restock', id: itemId, amount: 5 },
+                `เติมสต็อก "${item.name}" เพิ่ม +5 ${item.unit} แล้ว`
+            );
+        }
+
+        async function submitRestock() {
+            const itemId = document.getElementById('restock-item-select').value;
+            const amt = parseFloat(document.getElementById('restock-amount').value) || 0;
+            const item = INVENTORY.find(i => i.id === itemId);
+            if (!item) return;
+            if (!(amt > 0)) {
+                showToast('กรุณาระบุจำนวนที่เติมให้มากกว่า 0');
+                return;
+            }
+            const ok = await act(
+                { action: 'restock', id: itemId, amount: amt },
+                `อัปเดตสต็อก "${item.name}" เรียบร้อยแล้ว`
+            );
+            if (ok) closeModal('modal-restock');
+        }
+
+        // วันที่ไทย (พ.ศ.) แสดงอัตโนมัติ
+        function updateThaiDate() {
+            const d = new Date();
+            const full = d.toLocaleDateString('th-TH-u-ca-buddhist', { day: 'numeric', month: 'long', year: 'numeric' });
+            const short = d.toLocaleDateString('th-TH-u-ca-buddhist', { day: 'numeric', month: 'short', year: 'numeric' });
+            document.querySelectorAll('.current-date-th').forEach(el => {
+                el.textContent = el.closest('p') ? full : short;
+            });
+        }
+
+        // กราฟรายชั่วโมง: hourly = อาร์เรย์ 24 ช่อง (ยอดขายของแต่ละชั่วโมง) จาก Apps Script
+        function renderHourlyChart(hourly) {
+            const box = document.getElementById('hourly-chart');
+            if (!box) return;
+            const H0 = 10, H1 = 20;
+            const sums = {};
+            for (let h = H0; h <= H1; h++) sums[h] = 0;
+            (hourly || []).forEach((v, h) => {
+                const hh = Math.min(H1, Math.max(H0, h));
+                sums[hh] += Number(v) || 0;
+            });
+            const max = Math.max(1, ...Object.values(sums));
+            box.innerHTML = Object.keys(sums).map(h => {
+                const v = sums[h];
+                const pct = v > 0 ? Math.max(6, Math.round(v / max * 100)) : 2;
+                return `<div class="flex-1 flex flex-col items-center gap-1 group h-full justify-end">
+                    <span class="text-[10px] text-slate-500 opacity-0 group-hover:opacity-100 transition">฿${v.toLocaleString()}</span>
+                    <div class="w-full ${v > 0 ? 'bg-brand-500' : 'bg-slate-200'} rounded-t-md transition-all duration-300" style="height:${pct}%"></div>
+                    <span class="text-[10px] text-slate-400">${h}:00</span>
+                </div>`;
+            }).join('');
+        }
+
+        function renderDashboard() {
+            updateThaiDate();
+            renderHourlyChart(SALES_STATS.hourly);
+            document.getElementById('dash-kpi-sales').innerText = `฿${SALES_STATS.todaySales.toLocaleString()}`;
+            document.getElementById('dash-kpi-orders').innerText = SALES_STATS.totalOrders;
+            document.getElementById('dash-kpi-avg').innerText = `฿${(SALES_STATS.todaySales / (SALES_STATS.totalOrders || 1)).toFixed(1)}`;
+
+            const tbody = document.getElementById('top-selling-tbody');
+            tbody.innerHTML = '';
+
+            if (!SALES_STATS.topSelling.length) {
+                tbody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-slate-400">ยังไม่มีข้อมูลการขายวันนี้</td></tr>';
+            }
+            SALES_STATS.topSelling.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-2.5 text-center font-bold text-slate-400">${item.rank}</td>
+                    <td class="p-2.5 font-bold text-slate-800">${item.name}</td>
+                    <td class="p-2.5 text-right font-extrabold text-brand-600">${item.count}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ===== QR Code ประจำโต๊ะ =====
+        function defaultBaseUrl() {
+            // ถ้าเปิดจากเว็บจริง (http/https) ใช้ลิงก์ปัจจุบันได้เลย
+            if (/^https?:/.test(location.protocol)) return location.origin + location.pathname;
+            return '';
+        }
+        function loadQrSettings() {
+            try { return JSON.parse(localStorage.getItem('qr_settings') || '{}'); } catch (e) { return {}; }
+        }
+        function saveQrSettings() {
+            try {
+                localStorage.setItem('qr_settings', JSON.stringify({
+                    base: document.getElementById('qr-base-url').value.trim(),
+                    count: parseInt(document.getElementById('qr-table-count').value, 10) || 12
+                }));
+            } catch (e) {}
+        }
+        function initQrTab() {
+            const s = loadQrSettings();
+            const baseEl = document.getElementById('qr-base-url');
+            if (!baseEl.value) baseEl.value = s.base || defaultBaseUrl();
+            if (s.count) document.getElementById('qr-table-count').value = s.count;
+            renderTableQRs();
+        }
+        function tableUrl(base, n) {
+            const u = base.split('#')[0].split('?')[0];
+            return `${u}?table=${n}`;
+        }
+        function renderTableQRs() {
+            const grid = document.getElementById('qr-grid');
+            const hint = document.getElementById('qr-hint');
+            const base = document.getElementById('qr-base-url').value.trim();
+            const count = Math.min(100, Math.max(1, parseInt(document.getElementById('qr-table-count').value, 10) || 1));
+            grid.innerHTML = '';
+            if (!/^https?:\/\//.test(base)) {
+                hint.textContent = 'ใส่ลิงก์เว็บไซต์ของร้านที่ขึ้นต้นด้วย https:// ก่อน (ต้องเป็นลิงก์ที่ลูกค้าเปิดจากมือถือได้ ไม่ใช่ไฟล์ในเครื่อง)';
+                return;
+            }
+            hint.textContent = '';
+            for (let n = 1; n <= count; n++) {
+                const url = tableUrl(base, n);
+                const qr = qrcode(0, 'M');
+                qr.addData(url);
+                qr.make();
+                const card = document.createElement('div');
+                card.className = 'qr-card bg-white border-2 border-slate-200 rounded-2xl p-4 text-center space-y-2 shadow-sm';
+                card.innerHTML = `
+                    <div class="text-2xl font-extrabold text-slate-900">โต๊ะ ${n}</div>
+                    <div class="w-full aspect-square">${qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true })}</div>
+                    <div class="text-xs font-bold text-brand-600">สแกนเพื่อสั่งอาหาร</div>
+                    <div class="text-[10px] text-slate-400">Scan to order • Imbas untuk pesan</div>
+                    <div class="text-[9px] text-slate-300 break-all no-print">${url}</div>`;
+                const svg = card.querySelector('svg');
+                if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; svg.style.display = 'block'; }
+                grid.appendChild(card);
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-notif');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
